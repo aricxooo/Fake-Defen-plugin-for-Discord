@@ -22,12 +22,13 @@ if [[ ! -f "$TARGET/package.json" ]]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PLUGIN_DIR="$TARGET/src/userplugins/fakeDeafen"
 
 echo "[1/3] Installing plugin files into: $PLUGIN_DIR"
 mkdir -p "$PLUGIN_DIR"
-cp -f "$SCRIPT_DIR/index.tsx" "$PLUGIN_DIR/index.tsx"
-cp -f "$SCRIPT_DIR/settings.ts" "$PLUGIN_DIR/settings.ts"
+cp -f "$REPO_DIR/index.tsx" "$PLUGIN_DIR/index.tsx"
+cp -f "$REPO_DIR/settings.ts" "$PLUGIN_DIR/settings.ts"
 
 cd "$TARGET"
 

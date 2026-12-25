@@ -11,7 +11,7 @@ Built for **Equicord** and **Vencord** source builds · Works on **Discord Stabl
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=for-the-badge)](LICENSE)
 [![Author](https://img.shields.io/badge/author-aricxoo-black?style=for-the-badge)](#credits)
 
-[Features](#features) · [Quick Start](#installation) · [Usage](#usage) · [User Manual](USER_MANUAL.md) · [Troubleshooting](#troubleshooting) · [Credits](#credits)
+[Features](#features) · [Quick Start](#installation) · [Usage](#usage) · [User Manual](docs/USER_MANUAL.md) · [Troubleshooting](#troubleshooting) · [Credits](#credits)
 
 </div>
 
@@ -118,22 +118,22 @@ pnpm inject
 
 ```powershell
 # Build only (if Discord is already injected with your source build)
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Path "C:\path\to\Equicord"
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Path "C:\path\to\Equicord"
 
 # Build AND inject into Discord
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Path "C:\path\to\Equicord" -Inject
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Path "C:\path\to\Equicord" -Inject
 ```
 
 #### Linux / macOS (Bash)
 
 ```bash
-chmod +x install.sh
+chmod +x ./scripts/install.sh
 
 # Build only
-./install.sh /path/to/Equicord
+./scripts/install.sh /path/to/Equicord
 
 # Build AND inject
-./install.sh /path/to/Equicord --inject
+./scripts/install.sh /path/to/Equicord --inject
 ```
 
 ---
@@ -163,7 +163,7 @@ chmod +x install.sh
    - The **deafen/mute icon appears next to your name in the voice channel member list** (your bottom-left native mute/deafen buttons stay unchanged because your local audio and mic remain active).
 5. Click the icon again (or press **`Ctrl + Shift + Q`**) to turn it **OFF** and restore your real voice state.
 
-For full step-by-step instructions, multi-branch setup (Stable/PTB/Canary), updating, uninstalling, and FAQ, read the **[Complete User Manual (USER_MANUAL.md)](USER_MANUAL.md)**.
+For full step-by-step instructions, multi-branch setup (Stable/PTB/Canary), updating, uninstalling, and FAQ, read the **[Complete User Manual (docs/USER_MANUAL.md)](docs/USER_MANUAL.md)**.
 
 ---
 
@@ -209,15 +209,17 @@ Then press **`Ctrl + R`** inside Discord.
 ## Project Structure
 
 ```text
-FakeDeafen/
-├── index.tsx        # Main plugin source (Equicord & Vencord)
-├── settings.ts      # Plugin settings schema
-├── install.ps1      # Windows 1-click installer
-├── install.sh       # Linux/macOS 1-click installer
-├── README.md        # Overview & quick install guide
-├── USER_MANUAL.md   # Detailed step-by-step user manual
-├── LICENSE          # GPL-3.0-or-later license
-└── .gitignore       # Git ignore rules
+Fake-Defen-plugin-for-Discord/
+├── docs/
+│   └── USER_MANUAL.md   # Detailed step-by-step user manual
+├── scripts/
+│   ├── install.ps1      # Windows 1-click installer
+│   └── install.sh       # Linux/macOS 1-click installer
+├── .gitignore           # Git ignore rules
+├── index.tsx            # Main plugin source (Equicord & Vencord)
+├── settings.ts          # Plugin settings schema
+├── LICENSE              # GPL-3.0-or-later license
+└── README.md            # Overview & quick install guide
 ```
 
 ---

@@ -24,7 +24,7 @@ if (-not (Test-Path (Join-Path $Path "package.json"))) {
     exit 1
 }
 
-$srcDir = $PSScriptRoot
+$srcDir = Split-Path $PSScriptRoot -Parent
 $targetDir = Join-Path $Path "src\userplugins\fakeDeafen"
 
 Write-Host "[1/3] Installing plugin files into: $targetDir" -ForegroundColor Green

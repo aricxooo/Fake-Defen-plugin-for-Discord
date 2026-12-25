@@ -140,14 +140,14 @@ If you already have an Equicord or Vencord source checkout:
 
 **Windows (PowerShell):**
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Path "C:\path\to\Equicord"
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Path "C:\path\to\Equicord"
 ```
 Add `-Inject` if you haven't injected that source build yet.
 
 **Linux / macOS:**
 ```bash
-chmod +x install.sh
-./install.sh /path/to/Equicord
+chmod +x ./scripts/install.sh
+./scripts/install.sh /path/to/Equicord
 ```
 Add `--inject` if you haven't injected that source build yet.
 
@@ -340,7 +340,7 @@ Expected healthy logs:
 2. **Build error: `Cannot find module` or outdated Equicord/Vencord**
    - Pull the latest Equicord/Vencord commit (`git pull && pnpm.cmd install --frozen-lockfile`) and rebuild.
 3. **PowerShell error: `running scripts is disabled on this system`**
-   - Use `npm.cmd` and `pnpm.cmd`, and run `install.ps1` with `powershell -ExecutionPolicy Bypass -File .\install.ps1`.
+   - Use `npm.cmd` and `pnpm.cmd`, and run `install.ps1` with `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`.
 4. **FakeDeafen suddenly stopped after restarting Discord**
    - Remember it resets to **OFF** on every restart — toggle it back ON.
    - If the plugin itself disappeared, check whether a Discord update or stock installer replaced `app.asar`. Re-run `pnpm.cmd inject`.
@@ -369,5 +369,5 @@ A: No. Source builds keep using your existing `%APPDATA%\Equicord` (or `%APPDATA
 ## 14. Credits
 
 - **Author & Maintainer:** **aricxoo**
-- **License:** [GPL-3.0-or-later](LICENSE)
+- **License:** [GPL-3.0-or-later](../LICENSE)
 - Based on Equicord / Vencord plugin APIs and adapted from `hyyven/Vencord-FakeDeafen`.
