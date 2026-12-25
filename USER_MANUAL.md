@@ -1,7 +1,7 @@
 # FakeDeafen — Complete User Manual
 
 > **Author & Maintainer:** **aricxoo**  
-> **Version:** `1.0.0`  
+> **Version:** `1.1.0`  
 > **Supported Clients:** Equicord & Vencord (source builds) on Discord Stable, PTB, and Canary  
 > **License:** GPL-3.0-or-later
 
@@ -201,6 +201,8 @@ Run `pnpm inject` (or `pnpm.cmd inject`) and select each Discord installation wh
 | **fakeMute** | `true` | Shows you as **muted** to others when FakeDeafen is enabled |
 | **fakeDeafen** | `true` | Shows you as **deafened** to others when FakeDeafen is enabled |
 | **enableKeybind** | `true` | Lets you toggle FakeDeafen using **`Ctrl + Shift + Q`** |
+| **showServerStateOverlay** | `true` | Shows a compact live `[Mic / Deafen]` mirror pill next to the button reflecting **actual server-confirmed state** |
+| **alertOnMismatch** | `true` | Fires a critical warning toast if Discord's server fails to confirm within 2.5s or resets your fake state |
 
 ### Common Configurations
 
@@ -217,9 +219,21 @@ Changing these toggles while FakeDeafen is already ON immediately updates your l
 ### Toggle Methods
 
 1. **User Area Button:** Located next to your native mute/deafen/settings icons in the bottom-left panel.
-   - **Normal icon (grey/white):** FakeDeafen is **OFF**.
-   - **Red glowing icon with X marks:** FakeDeafen is **ON**.
+   - **Normal icon:** FakeDeafen is **OFF**.
+   - **Blue dot:** **ARMED** (enabled outside a VC — will apply when you join).
+   - **Orange glow + amber dot:** **VERIFYING** (waiting for Discord's server echo).
+   - **Red glow + red slashed icon + green `✓` badge:** **VERIFIED** (Discord's server confirmed others see you muted/deafened!).
+   - **Orange glow + red `!` badge:** **MISMATCH / NOT CONFIRMED** (others may see you LIVE!).
 2. **Keyboard Shortcut:** Press **`Ctrl + Shift + Q`** anywhere inside Discord (requires `enableKeybind` enabled).
+3. **Right-Click / Mirror Pill Click:** Re-verifies and pops a toast showing the **exact** state Discord's server currently broadcasts for you.
+
+### Live Server-Mirror Pill (`showServerStateOverlay`)
+
+When FakeDeafen is **ON** inside a voice channel, a tiny pill appears right next to the button showing **two live icons** strictly driven by Discord's raw `VOICE_STATE_UPDATES` gateway echo (never faked locally):
+
+- **Red slashed icon** = Server confirmed you appear **muted / deafened** to others.
+- **Green unslashed icon** = Server says others see your mic / audio **LIVE**!
+- **Green border** = Server verified · **Amber border** = Waiting for echo · **Red border** = Mismatch warning!
 
 ### Where to Verify It's Working
 

@@ -27,6 +27,16 @@ export const settings = definePluginSettings({
         default: true,
         description: "Toggle FakeDeafen with Ctrl+Shift+Q.",
     },
+    showServerStateOverlay: {
+        type: OptionType.BOOLEAN,
+        default: true,
+        description: "Show live server-verified mute/deafen mirror icons next to the FakeDeafen button while active in VC.",
+    },
+    alertOnMismatch: {
+        type: OptionType.BOOLEAN,
+        default: true,
+        description: "Show a critical warning toast if Discord's server does not confirm your fake state (or resets it).",
+    },
     currentlyEnabled: {
         type: OptionType.BOOLEAN,
         default: false,

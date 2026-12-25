@@ -2,6 +2,16 @@
 
 All notable changes to **FakeDeafen** (by **aricxoo**) will be documented in this file.
 
+## [1.1.0] — 2026-12-25
+
+### Added
+- **Live Server-Verified Mirror Indicator:** Listens to raw `VOICE_STATE_UPDATES` gateway echoes from Discord's server to prove what other users *actually* see (zero false positives).
+- **Compact `[Mic / Deafen]` Mirror Pill** (`showServerStateOverlay`, default `true`) next to the FakeDeafen button while active in VC — shows red slashed icons when server-verified muted/deafened, green unslashed icons if LIVE.
+- **Verification Corner Badges** on the FakeDeafen button: green `✓` (confirmed), amber dot (verifying), red `!` (mismatch warning), blue dot (armed outside VC).
+- **Critical Mismatch Alerts** (`alertOnMismatch`, default `true`): fires a warning toast if the server fails to confirm within 2.5s or resets your fake voice state.
+- **Right-Click Re-Verify** on the button (and left-click on the mirror pill) to re-send and inspect live server state.
+- Detailed multi-line tooltip showing server-confirmed visibility and local audio state.
+
 ## [1.0.0] — 2026-12-25
 
 ### Added
