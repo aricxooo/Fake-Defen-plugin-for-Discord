@@ -221,10 +221,12 @@ function isVoiceStatusSvg(svg: SVGElement, isOverlayPill: boolean): boolean {
 }
 
 function findUsernameAnchor(container: HTMLElement): HTMLElement | null {
-    const spans = container.querySelectorAll<HTMLElement>("span, div");
-    for (const el of spans) {
-        if (el.children.length === 0 && (el.textContent ?? "").trim().length > 0) {
-            return el;
+    // Prefer direct child that holds the username text (e.g. overlayTitleText) so we insert beside it in the flex row, not inside it
+    for (const child of Array.from(container.children)) {
+        if (!(child instanceof HTMLElement)) continue;
+        if (child.hasAttribute(MIRROR_ATTR) || child.hasAttribute(HIDDEN_ATTR)) continue;
+        if ((child.textContent ?? "").trim().length > 0) {
+            return child;
         }
     }
     return null;
@@ -304,16 +306,37 @@ function deduplicateNested(elements: HTMLElement[]): HTMLElement[] {
     return elements.filter(el => !elements.some(other => other !== el && other.contains(el)));
 }
 
+function promoteToOuterPill(el: HTMLElement): HTMLElement {
+    const cls = typeof el.className === "string" ? el.className : "";
+    const parent = el.parentElement;
+    if (!parent) return el;
+
+    // If we matched an inner text wrapper (e.g. overlayTitleText) or our element has no SVG while its flex-row parent does, use the outer pill!
+    const isInnerText = cls.includes("Text") || cls.includes("text") || cls.includes("Name") || cls.includes("name");
+    const hasSvg = el.querySelector("svg") !== null;
+    const parentHasSvg = parent.querySelector("svg") !== null;
+
+    if (isInnerText || (!hasSvg && parentHasSvg)) {
+        try {
+            const style = window.getComputedStyle(parent);
+            if (style.display.includes("flex") && !style.flexDirection.startsWith("column")) {
+                return parent;
+            }
+        } catch {
+            return parent;
+        }
+    }
+    return el;
+}
+
 function findSelfCallTilePills(myId: string, displayNames: string[]): HTMLElement[] {
     const raw = new Set<HTMLElement>();
     const candidates = document.querySelectorAll<HTMLElement>(
-        '[class*="overlayTitle"]:not([class*="overlayTitleText"])'
+        '[class*="overlayTitle"], [class*="tile"] [class*="title"], [class*="Tile"] [class*="title"]'
     );
-    const pills = candidates.length > 0
-        ? Array.from(candidates)
-        : Array.from(document.querySelectorAll<HTMLElement>('[class*="overlayTitle"]'));
 
-    for (const pill of pills) {
+    for (const candidate of candidates) {
+        const pill = promoteToOuterPill(candidate);
         let node: HTMLElement | null = pill.parentElement;
         let matched = false;
         let steps = 0;

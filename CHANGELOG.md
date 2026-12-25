@@ -2,6 +2,12 @@
 
 All notable changes to **FakeDeafen** (by **aricxoo**) will be documented in this file.
 
+## [1.3.3] — 2026-12-25
+
+### Fixed
+- Promoted inner `overlayTitleText` matches to the outer flex-row pill container (`promoteToOuterPill`) so the native `🔇` SVG is properly hidden and our `🎧` icon sits inline horizontally beside the username.
+- Updated `findUsernameAnchor` to target direct flex children of the pill instead of nested spans.
+
 ## [1.3.2] — 2026-12-25
 
 ### Fixed
