@@ -6,7 +6,7 @@
 
 Built for **Equicord** and **Vencord** source builds · Works on **Discord Stable, PTB, and Canary**
 
-[![Version](https://img.shields.io/badge/version-1.3.3-red?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.3-red?style=for-the-badge)](#features)
 [![Client](https://img.shields.io/badge/Equicord%20%7C%20Vencord-Supported-5865F2?style=for-the-badge)](#installation)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=for-the-badge)](LICENSE)
 [![Author](https://img.shields.io/badge/author-aricxoo-black?style=for-the-badge)](#credits)
@@ -210,18 +210,14 @@ Then press **`Ctrl + R`** inside Discord.
 
 ```text
 FakeDeafen/
-├── index.tsx                        # Main plugin source (Equicord & Vencord)
-├── settings.ts                      # Plugin settings schema
-├── install.ps1                      # Windows 1-click installer
-├── install.sh                       # Linux/macOS 1-click installer
-├── README.md                        # Overview & quick install guide
-├── USER_MANUAL.md                   # Detailed step-by-step user manual (EN + tips)
-├── CHANGELOG.md                     # Version history
-├── CONTRIBUTING.md                  # Contribution guide
-├── LICENSE                          # GPL-3.0-or-later license
-├── .gitignore                       # Git ignore rules
-└── .github/ISSUE_TEMPLATE/
-    └── bug_report.md                # GitHub bug report template
+├── index.tsx        # Main plugin source (Equicord & Vencord)
+├── settings.ts      # Plugin settings schema
+├── install.ps1      # Windows 1-click installer
+├── install.sh       # Linux/macOS 1-click installer
+├── README.md        # Overview & quick install guide
+├── USER_MANUAL.md   # Detailed step-by-step user manual
+├── LICENSE          # GPL-3.0-or-later license
+└── .gitignore       # Git ignore rules
 ```
 
 ---
