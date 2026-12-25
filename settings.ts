@@ -1,0 +1,36 @@
+/*
+ * FakeDeafen - Equicord & Vencord User Plugin
+ * Author & Maintainer: aricxoo
+ * Copyright (c) 2026 aricxoo
+ * Based on Vencord/Equicord & adapted from hyyven/Vencord-FakeDeafen
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import { definePluginSettings } from "@api/Settings";
+import { OptionType } from "@utils/types";
+
+export const settings = definePluginSettings({
+    fakeMute: {
+        type: OptionType.BOOLEAN,
+        default: true,
+        description: "Appear muted to others while fake deafen is on.",
+        onChange: () => { },
+    },
+    fakeDeafen: {
+        type: OptionType.BOOLEAN,
+        default: true,
+        description: "Appear deafened to others while fake deafen is on.",
+        onChange: () => { },
+    },
+    enableKeybind: {
+        type: OptionType.BOOLEAN,
+        default: true,
+        description: "Toggle FakeDeafen with Ctrl+Shift+Q.",
+    },
+    currentlyEnabled: {
+        type: OptionType.BOOLEAN,
+        default: false,
+        hidden: true,
+        description: "Internal toggle state.",
+    },
+});
