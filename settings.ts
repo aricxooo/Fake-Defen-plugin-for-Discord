@@ -30,18 +30,18 @@ export const settings = definePluginSettings({
     mirrorOnCallTile: {
         type: OptionType.BOOLEAN,
         default: true,
-        description: "Mirror the server-confirmed deafen/mute icon onto your own voice call tile and VC member list row so both sides look identical.",
+        description: "Show Discord's exact native deafen/mute icon on your own call tile and VC member list row so both sides look identical.",
         onChange: () => { },
     },
     showServerStateOverlay: {
         type: OptionType.BOOLEAN,
-        default: true,
-        description: "Show live server-verified mute/deafen mirror icons next to the FakeDeafen button while active in VC.",
+        default: false,
+        description: "Optional: Show an extra compact [Mic / Deafen] status pill next to the FakeDeafen button in the user area.",
     },
     alertOnMismatch: {
         type: OptionType.BOOLEAN,
         default: true,
-        description: "Show a critical warning toast if Discord's server does not confirm your fake state (or resets it).",
+        description: "Notify you if background auto-verification detects an error or Discord's server rejects/resets your fake state.",
     },
     currentlyEnabled: {
         type: OptionType.BOOLEAN,

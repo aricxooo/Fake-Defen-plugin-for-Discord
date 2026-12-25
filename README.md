@@ -6,7 +6,7 @@
 
 Built for **Equicord** and **Vencord** source builds · Works on **Discord Stable, PTB, and Canary**
 
-[![Version](https://img.shields.io/badge/version-1.2.0-red?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-red?style=for-the-badge)](CHANGELOG.md)
 [![Client](https://img.shields.io/badge/Equicord%20%7C%20Vencord-Supported-5865F2?style=for-the-badge)](#installation)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=for-the-badge)](LICENSE)
 [![Author](https://img.shields.io/badge/author-aricxoo-black?style=for-the-badge)](#credits)
@@ -30,11 +30,10 @@ Built for **Equicord** and **Vencord** source builds · Works on **Discord Stabl
 
 | Feature | Details |
 | --- | --- |
-| **Call Tile & VC List Mirror** | Mirrors Discord's exact native deafen/mute icon onto **your own call tile** (`[🎧 username]`) and **VC sidebar row** once server-verified — both sides look identical! |
-| **Live Server-Verified Mirror** | Mini `[Mic / Deafen]` pill right beside the button showing the **exact state Discord's server echoed back** (`VOICE_STATE_UPDATES`) — never fakes a checkmark! |
-| **Mismatch Warning Alerts** | Fires a **critical warning toast** + orange `!` badge if the server fails to confirm within 2.5s or resets your voice state |
-| **Right-Click Re-Verify** | Right-click the button (or click the mirror pill) to re-sync and check what others currently see |
-| **User Area Toggle Button** | Headphones icon with live status badge (green `✓` verified, amber dot verifying, red `!` warning, blue dot armed) |
+| **24/7 Silent Auto-Verify & Watchdog** | Continuously verifies your state against Discord's `VOICE_STATE_UPDATES` echo in the background, silently auto-retries up to 2× on drift/socket reconnect, and **only alerts you if an error actually happens** |
+| **Pixel-Matched Call Tile & VC Mirror** | Inherits Discord's exact native icon size, color, and SVG path onto **your own call tile** (`[🎧 username]`) and **VC sidebar row** so both sides look identical |
+| **Right-Click Re-Verify** | Right-click the button anytime to check what others currently see |
+| **Clean User Area Button** | Red slashed headphones icon when ON; red `!` badge **only** if an error occurs |
 | **Keyboard Shortcut** | Toggle instantly with **`Ctrl + Shift + Q`** (can be disabled in settings) |
 | **Separate Mute / Deafen Control** | Choose **Fake Mute**, **Fake Deafen**, or **both** independently |
 | **Reliable Socket Detection** | Resolves `GatewayConnectionStore` → `getSocket + isConnected` → webpack scan fallback |
@@ -176,7 +175,7 @@ For full step-by-step instructions, multi-branch setup (Stable/PTB/Canary), upda
 | `fakeDeafen` | Boolean | `true` | Appear deafened to others while FakeDeafen is ON |
 | `enableKeybind` | Boolean | `true` | Toggle FakeDeafen using `Ctrl + Shift + Q` |
 | `mirrorOnCallTile` | Boolean | `true` | Mirror the server-confirmed deafen/mute icon onto your own call tile and VC member list row |
-| `showServerStateOverlay` | Boolean | `true` | Show live server-verified `[Mic / Deafen]` mirror pill beside the button in VC |
+| `showServerStateOverlay` | Boolean | `false` | Optional: Show an extra compact `[Mic / Deafen]` mirror pill beside the button in VC |
 | `alertOnMismatch` | Boolean | `true` | Show a critical warning toast if the server fails to confirm or resets your fake state |
 
 ---

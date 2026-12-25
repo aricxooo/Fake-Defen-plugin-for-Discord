@@ -67,6 +67,8 @@ let lastVoiceFlags = 0;
 
 const VERIFY_TIMEOUT_MS = 2500;
 const STALE_PACKET_GRACE_MS = 350;
+const WATCHDOG_INTERVAL_MS = 15000;
+const MAX_AUTO_RETRIES = 2;
 const MIRROR_ATTR = "data-fd-mirror-icon";
 const HIDDEN_ATTR = "data-fd-hidden";
 const ORIG_DISPLAY_ATTR = "data-fd-orig-display";
@@ -79,6 +81,8 @@ const DISCORD_MUTE_PATH = "m2.7 22.7 20-20a1 1 0 0 0-1.4-1.4l-20 20a1 1 0 1 0 1.
 let domObserver: MutationObserver | null = null;
 let mirrorRafId: number | null = null;
 let isApplyingMirror = false;
+let watchdogTimer: ReturnType<typeof setInterval> | null = null;
+let autoRetryCount = 0;
 
 let verifyStatus: VerifyStatus = "off";
 let verifyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -213,17 +217,32 @@ function isVoiceStatusSvg(svg: SVGElement, isOverlayPill: boolean): boolean {
     return false;
 }
 
-function patchIconContainer(container: HTMLElement, kind: "deaf" | "mute", size: number, color: string, marginRight: string, isOverlayPill: boolean) {
+function patchIconContainer(container: HTMLElement, kind: "deaf" | "mute", fallbackSize: number, fallbackColor: string, marginRight: string, isOverlayPill: boolean) {
     // Remove stale mirror if kind changed
     const existingMirror = container.querySelector<SVGSVGElement>(`[${MIRROR_ATTR}]`);
     if (existingMirror && existingMirror.getAttribute(MIRROR_ATTR) !== kind) {
         existingMirror.remove();
     }
 
+    // Match size & color directly to any native Discord icon inside this container so both sides look identical
+    let size = fallbackSize;
+    let color = fallbackColor;
+
     // Hide any native voice status icons (e.g., muted mic when server says deafened)
     const svgs = container.querySelectorAll("svg");
     for (const svg of svgs) {
         if (!isVoiceStatusSvg(svg, isOverlayPill)) continue;
+        const rect = svg.getBoundingClientRect();
+        if (rect.width >= 12 && rect.width <= 22) {
+            size = Math.round(rect.width);
+        }
+        try {
+            const computed = window.getComputedStyle(svg);
+            if (computed?.color && computed.color !== "rgba(0, 0, 0, 0)") {
+                color = computed.color;
+            }
+        } catch { }
+
         const parent = svg.parentElement;
         const host = (parent && parent !== container && !(parent.textContent ?? "").trim())
             ? parent as HTMLElement
@@ -310,7 +329,7 @@ function applyDomMirror() {
         const pills = findSelfCallTilePills(myId, displayNames);
         for (const pill of pills) {
             activePills.add(pill);
-            patchIconContainer(pill, kind, 16, "#f2f3f5", "4px", true);
+            patchIconContainer(pill, kind, 16, "currentColor", "4px", true);
         }
 
         // 2. VC member list sidebar row (right-side status icons)
@@ -464,16 +483,58 @@ function startVerifyTimer() {
         }
 
         if (serverSnapshot.confirmedFromGateway && serverSnapshot.channelId === channelId && matchesDesiredState(serverSnapshot)) {
+            autoRetryCount = 0;
             setVerifyStatus("confirmed");
             return;
         }
 
-        logger.warn("Verification timeout: Discord server did not confirm fake voice state", serverSnapshot);
+        // Silent background auto-retry before alerting the user
+        if (autoRetryCount < MAX_AUTO_RETRIES) {
+            autoRetryCount++;
+            logger.info(`Silent background auto-retry (${autoRetryCount}/${MAX_AUTO_RETRIES})…`);
+            refreshVoiceState(true);
+            return;
+        }
+
+        logger.warn("Verification failed after auto-retries: Discord server did not confirm fake voice state", serverSnapshot);
         setVerifyStatus("mismatch");
         if (settings.store.alertOnMismatch) {
-            notify(`WARNING: Server did NOT confirm fake deafen! Others may see you: ${formatServerVisibility(serverSnapshot)}`, "critical");
+            notify(`FakeDeafen error: Server did NOT confirm! Others see: ${formatServerVisibility(serverSnapshot)}`, "critical");
         }
     }, VERIFY_TIMEOUT_MS);
+}
+
+function startWatchdog() {
+    if (watchdogTimer !== null) return;
+    watchdogTimer = setInterval(() => {
+        if (!settings.store.currentlyEnabled) return;
+
+        // Re-wrap socket automatically in case Discord rotated/reconnected the gateway socket
+        wrapSocket();
+
+        const channelId = SelectedChannelStore?.getVoiceChannelId?.();
+        if (!channelId) {
+            if (verifyStatus !== "armed") setVerifyStatus("armed");
+            return;
+        }
+
+        // Keep DOM mirror synced if Discord re-rendered a tile
+        scheduleDomMirror();
+
+        // Only re-send silently if state genuinely drifted while not already waiting on a send
+        if (verifyTimer === null && serverSnapshot.channelId === channelId && !matchesDesiredState(serverSnapshot)) {
+            logger.info("Watchdog detected drift — silently re-applying fake voice state");
+            autoRetryCount = 0;
+            refreshVoiceState(true);
+        }
+    }, WATCHDOG_INTERVAL_MS);
+}
+
+function stopWatchdog() {
+    if (watchdogTimer !== null) {
+        clearInterval(watchdogTimer);
+        watchdogTimer = null;
+    }
 }
 
 function isGatewaySocketLike(obj: any): obj is GatewaySocketLike {
@@ -668,18 +729,14 @@ settings.def.mirrorOnCallTile.onChange = () => {
 
 function setEnabled(next: boolean) {
     settings.store.currentlyEnabled = next;
+    autoRetryCount = 0;
     const result = refreshVoiceState(next);
     if (result === "no_socket") {
-        notify("FakeDeafen: Gateway socket not found (check DevTools console)", "critical");
+        notify("FakeDeafen error: Gateway socket not found", "critical");
     } else if (result === "error") {
-        notify("FakeDeafen: Failed to send voice state (check DevTools console)", "critical");
-    } else if (result === "no_vc") {
-        notify(next ? "FakeDeafen armed (join a VC to apply)" : "FakeDeafen off", "default");
-    } else if (!next) {
-        notify("FakeDeafen off — restoring real state", "default");
-    } else {
-        notify("FakeDeafen sent — waiting for server confirmation…", "default");
+        notify("FakeDeafen error: Failed to send voice state", "critical");
     }
+    // Otherwise stay silent — background auto-verification handles everything and only alerts on error!
     emitUiUpdate();
 }
 
@@ -752,18 +809,22 @@ function handleVoiceStateUpdates(event: { voiceStates?: RawVoiceState[]; }) {
 
     const ok = matchesDesiredState(serverSnapshot);
     if (ok) {
-        const wasWaiting = verifyStatus === "pending" || verifyStatus === "mismatch";
+        autoRetryCount = 0;
         clearVerifyTimer();
         setVerifyStatus("confirmed");
-        if (wasWaiting) {
-            notify(`Verified ✓ Others see: ${formatServerVisibility(serverSnapshot)}`, "success");
-        }
+        // Silent background verification — no toast spam on normal success!
     } else if (Date.now() - lastSendAt > STALE_PACKET_GRACE_MS) {
-        const wasMismatch = verifyStatus === "mismatch";
         clearVerifyTimer();
-        setVerifyStatus("mismatch");
-        if (!wasMismatch && settings.store.alertOnMismatch) {
-            notify(`WARNING: Server reset/rejected fake state! Others see: ${formatServerVisibility(serverSnapshot)}`, "critical");
+        if (autoRetryCount < MAX_AUTO_RETRIES) {
+            autoRetryCount++;
+            logger.info(`Server state drifted — silent auto-retry (${autoRetryCount}/${MAX_AUTO_RETRIES})`);
+            refreshVoiceState(true);
+        } else {
+            const wasMismatch = verifyStatus === "mismatch";
+            setVerifyStatus("mismatch");
+            if (!wasMismatch && settings.store.alertOnMismatch) {
+                notify(`FakeDeafen error: Server reset/rejected fake state! Others see: ${formatServerVisibility(serverSnapshot)}`, "critical");
+            }
         }
     }
 
@@ -784,11 +845,10 @@ function useFakeDeafenSnapshot() {
 }
 
 function getBadgeColor(status: VerifyStatus): string | null {
+    // Clean UI: only show a corner badge when there is an actual warning/error!
     switch (status) {
-        case "confirmed": return "#23a55a"; // green verified check
-        case "pending": return "#f0b232";   // amber verifying
-        case "mismatch": return "#da373c";  // red alert!
-        case "armed": return "#5865f2";     // blurple armed
+        case "mismatch": return "#da373c";  // red alert when auto-verify failed
+        case "armed": return "#5865f2";     // subtle blurple dot when armed outside VC
         default: return null;
     }
 }
@@ -805,8 +865,8 @@ function HeadphonesIcon({ className, color }: { className?: string; color?: stri
 
     let iconColor = color ?? "currentColor";
     if (!color) {
-        if (status === "confirmed") iconColor = "var(--status-danger, #f23f42)";
-        else if (status === "mismatch" || status === "pending") iconColor = "var(--status-warning, #f0b232)";
+        if (status === "confirmed" || status === "pending") iconColor = "var(--status-danger, #f23f42)";
+        else if (status === "mismatch") iconColor = "var(--status-warning, #f0b232)";
         else if (status === "armed") iconColor = "#949cf7";
     }
 
@@ -814,12 +874,10 @@ function HeadphonesIcon({ className, color }: { className?: string; color?: stri
 
     return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className={className} style={{ overflow: "visible" }}>
-            {/* Headphones arch */}
             <path
                 d="M4 13a8 8 0 0 1 16 0v3.5a2 2 0 0 1-2 2h-1.5a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 16.5 11.5H18A6 6 0 0 0 6 11.5h1.5A1.5 1.5 0 0 1 9 13v4A1.5 1.5 0 0 1 7.5 18.5H6a2 2 0 0 1-2-2V13Z"
                 fill={iconColor}
             />
-            {/* Red/warning diagonal slash when deafened/muted */}
             {showSlash && (
                 <line
                     x1="3"
@@ -831,29 +889,15 @@ function HeadphonesIcon({ className, color }: { className?: string; color?: stri
                     strokeLinecap="round"
                 />
             )}
-            {/* Server verification corner badge */}
             {badgeColor && (
                 <g transform="translate(15.5, 15.5)">
                     <circle cx="4" cy="4" r="5.2" fill="var(--background-base-lower, #1e1f22)" />
                     <circle cx="4" cy="4" r="4.1" fill={badgeColor} />
-                    {status === "confirmed" && (
-                        <path
-                            d="M2.2 4.1 3.5 5.4 5.9 2.8"
-                            stroke="#ffffff"
-                            strokeWidth="1.4"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            fill="none"
-                        />
-                    )}
                     {status === "mismatch" && (
                         <>
                             <line x1="4" y1="1.9" x2="4" y2="4.4" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" />
                             <circle cx="4" cy="6" r="0.7" fill="#ffffff" />
                         </>
-                    )}
-                    {status === "pending" && (
-                        <circle cx="4" cy="4" r="1.4" fill="#ffffff" />
                     )}
                 </g>
             )}
@@ -946,8 +990,8 @@ function FakeDeafenButton(props: UserAreaRenderProps) {
             icon={<HeadphonesIcon />}
             role="switch"
             aria-checked={currentlyEnabled}
-            redGlow={status === "confirmed"}
-            orangeGlow={status === "pending" || status === "mismatch"}
+            redGlow={status === "confirmed" || status === "pending"}
+            orangeGlow={status === "mismatch"}
             plated={props?.nameplate != null}
             onClick={toggleEnabled}
             onContextMenu={reverifyOrCheck}
@@ -1035,15 +1079,18 @@ export default definePlugin({
     },
     start() {
         settings.store.currentlyEnabled = false;
+        autoRetryCount = 0;
         clearVerifyTimer();
         verifyStatus = "off";
         wrapSocket();
         syncSnapshotFromStore();
         ensureDomObserver();
+        startWatchdog();
         window.addEventListener("keydown", handleKeyDown);
     },
     stop() {
         clearVerifyTimer();
+        stopWatchdog();
         if (settings.store.currentlyEnabled) {
             settings.store.currentlyEnabled = false;
             refreshVoiceState(false);

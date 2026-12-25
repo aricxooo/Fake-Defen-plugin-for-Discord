@@ -2,6 +2,14 @@
 
 All notable changes to **FakeDeafen** (by **aricxoo**) will be documented in this file.
 
+## [1.3.0] — 2026-12-25
+
+### Changed & Added
+- **24/7 Silent Background Verification & Watchdog:** Verification now runs quietly in the background with **no toast spam** on toggle or success. Automatically checks every 15 seconds for socket rotation/drift and silently retries up to 2× before firing a critical error alert.
+- **Pixel-Matched Native Icons:** Call tile and VC sidebar mirror now inherits computed `width`, `height`, and `color` directly from Discord's native status SVG so both sides look completely identical.
+- **Cleaner User Area Button:** Removed noisy permanent green checkmark badge; corner `!` badge now appears **only** when an error/mismatch actually happens.
+- Changed `showServerStateOverlay` default to `false` (still available in settings if you want the extra mini pill).
+
 ## [1.2.0] — 2026-12-25
 
 ### Added

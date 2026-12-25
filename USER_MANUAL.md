@@ -1,7 +1,7 @@
 # FakeDeafen — Complete User Manual
 
 > **Author & Maintainer:** **aricxoo**  
-> **Version:** `1.2.0`  
+> **Version:** `1.3.0`  
 > **Supported Clients:** Equicord & Vencord (source builds) on Discord Stable, PTB, and Canary  
 > **License:** GPL-3.0-or-later
 
@@ -202,7 +202,7 @@ Run `pnpm inject` (or `pnpm.cmd inject`) and select each Discord installation wh
 | **fakeDeafen** | `true` | Shows you as **deafened** to others when FakeDeafen is enabled |
 | **enableKeybind** | `true` | Lets you toggle FakeDeafen using **`Ctrl + Shift + Q`** |
 | **mirrorOnCallTile** | `true` | Shows Discord's exact server-confirmed deafen/mute icon on **your own call tile** (`[🎧 username]`) and **VC sidebar row** |
-| **showServerStateOverlay** | `true` | Shows a compact live `[Mic / Deafen]` mirror pill next to the button reflecting **actual server-confirmed state** |
+| **showServerStateOverlay** | `false` | Optional: Shows an extra compact `[Mic / Deafen]` mirror pill next to the button |
 | **alertOnMismatch** | `true` | Fires a critical warning toast if Discord's server fails to confirm within 2.5s or resets your fake state |
 
 ### Common Configurations
@@ -221,10 +221,9 @@ Changing these toggles while FakeDeafen is already ON immediately updates your l
 
 1. **User Area Button:** Located next to your native mute/deafen/settings icons in the bottom-left panel.
    - **Normal icon:** FakeDeafen is **OFF**.
-   - **Blue dot:** **ARMED** (enabled outside a VC — will apply when you join).
-   - **Orange glow + amber dot:** **VERIFYING** (waiting for Discord's server echo).
-   - **Red glow + red slashed icon + green `✓` badge:** **VERIFIED** (Discord's server confirmed others see you muted/deafened!).
-   - **Orange glow + red `!` badge:** **MISMATCH / NOT CONFIRMED** (others may see you LIVE!).
+   - **Blue dot:** **ARMED** (enabled outside a VC — will apply automatically when you join).
+   - **Red glow + red slashed icon:** **ON** (background 24/7 auto-verify runs silently with zero toast spam).
+   - **Orange glow + red `!` badge:** **ERROR / MISMATCH** (background auto-retry failed — others may see you LIVE!).
 2. **Keyboard Shortcut:** Press **`Ctrl + Shift + Q`** anywhere inside Discord (requires `enableKeybind` enabled).
 3. **Right-Click / Mirror Pill Click:** Re-verifies and pops a toast showing the **exact** state Discord's server currently broadcasts for you.
 
