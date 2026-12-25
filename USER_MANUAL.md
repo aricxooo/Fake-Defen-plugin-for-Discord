@@ -1,7 +1,7 @@
 # FakeDeafen — Complete User Manual
 
 > **Author & Maintainer:** **aricxoo**  
-> **Version:** `1.3.0`  
+> **Version:** `1.3.3`  
 > **Supported Clients:** Equicord & Vencord (source builds) on Discord Stable, PTB, and Canary  
 > **License:** GPL-3.0-or-later
 
