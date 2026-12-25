@@ -83,6 +83,7 @@ let mirrorRafId: number | null = null;
 let isApplyingMirror = false;
 let watchdogTimer: ReturnType<typeof setInterval> | null = null;
 let autoRetryCount = 0;
+let lastMirrorLogKey = "";
 
 let verifyStatus: VerifyStatus = "off";
 let verifyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -119,7 +120,7 @@ function getDesiredMirrorKind(): "deaf" | "mute" | null {
     return null;
 }
 
-function createMirrorSvg(kind: "deaf" | "mute", size: number, color: string, marginRight: string): SVGSVGElement {
+function createMirrorSvg(kind: "deaf" | "mute", size: number, color: string, marginRight: string, refClassName?: string): SVGSVGElement {
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute(MIRROR_ATTR, kind);
     svg.setAttribute("width", String(size));
@@ -127,6 +128,7 @@ function createMirrorSvg(kind: "deaf" | "mute", size: number, color: string, mar
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("fill", "none");
     svg.setAttribute("aria-hidden", "true");
+    if (refClassName) svg.setAttribute("class", refClassName);
     svg.style.color = color;
     svg.style.fill = color;
     svg.style.flexShrink = "0";
@@ -224,11 +226,12 @@ function patchIconContainer(container: HTMLElement, kind: "deaf" | "mute", fallb
         existingMirror.remove();
     }
 
-    // Match size & color directly to any native Discord icon inside this container so both sides look identical
+    // Match size, color, className & exact DOM slot of any native Discord icon inside this container
     let size = fallbackSize;
     let color = fallbackColor;
+    let refClassName: string | undefined;
+    let insertAnchor: HTMLElement | null = null;
 
-    // Hide any native voice status icons (e.g., muted mic when server says deafened)
     const svgs = container.querySelectorAll("svg");
     for (const svg of svgs) {
         if (!isVoiceStatusSvg(svg, isOverlayPill)) continue;
@@ -236,6 +239,8 @@ function patchIconContainer(container: HTMLElement, kind: "deaf" | "mute", fallb
         if (rect.width >= 12 && rect.width <= 22) {
             size = Math.round(rect.width);
         }
+        const cls = svg.getAttribute("class");
+        if (cls && !refClassName) refClassName = cls;
         try {
             const computed = window.getComputedStyle(svg);
             if (computed?.color && computed.color !== "rgba(0, 0, 0, 0)") {
@@ -247,48 +252,66 @@ function patchIconContainer(container: HTMLElement, kind: "deaf" | "mute", fallb
         const host = (parent && parent !== container && !(parent.textContent ?? "").trim())
             ? parent as HTMLElement
             : svg as unknown as HTMLElement;
+        if (!insertAnchor) insertAnchor = host;
         hideElementTemporarily(host);
     }
 
-    // Insert our server-confirmed icon once at the start of the pill/container
+    // Insert our server-confirmed icon once at the exact native slot (or start of pill if mic was ON)
     if (!container.querySelector(`[${MIRROR_ATTR}="${kind}"]`)) {
-        container.insertBefore(createMirrorSvg(kind, size, color, marginRight), container.firstChild);
+        const useMargin = insertAnchor ? "0px" : marginRight;
+        const mirror = createMirrorSvg(kind, size, color, useMargin, refClassName);
+        if (insertAnchor && insertAnchor.parentElement === container) {
+            container.insertBefore(mirror, insertAnchor);
+        } else {
+            container.insertBefore(mirror, container.firstChild);
+        }
     }
 }
 
+function deduplicateNested(elements: HTMLElement[]): HTMLElement[] {
+    return elements.filter(el => !elements.some(other => other !== el && other.contains(el)));
+}
+
 function findSelfCallTilePills(myId: string, displayNames: string[]): HTMLElement[] {
-    const results = new Set<HTMLElement>();
-    const pills = document.querySelectorAll<HTMLElement>('[class*="overlayTitle"]');
+    const raw = new Set<HTMLElement>();
+    const candidates = document.querySelectorAll<HTMLElement>(
+        '[class*="overlayTitle"]:not([class*="overlayTitleText"])'
+    );
+    const pills = candidates.length > 0
+        ? Array.from(candidates)
+        : Array.from(document.querySelectorAll<HTMLElement>('[class*="overlayTitle"]'));
 
     for (const pill of pills) {
-        // Walk up to the call tile container (stop before leaving tile or hitting a multi-user grid)
-        let tile: HTMLElement | null = pill.parentElement;
+        let node: HTMLElement | null = pill.parentElement;
         let matched = false;
         let steps = 0;
 
-        while (tile && steps < 7) {
-            const cls = typeof tile.className === "string" ? tile.className : "";
-            if (containerHasOtherAvatar(tile, myId)) break;
-            if (elementBelongsToUser(tile, myId)) {
+        // Walk up safely — stop ONLY if we hit a multi-user container with someone else's avatar
+        while (node && steps < 9) {
+            if (containerHasOtherAvatar(node, myId)) break;
+            if (elementBelongsToUser(node, myId)) {
                 matched = true;
                 break;
             }
-            if (cls.includes("tile") || cls.includes("Tile")) {
-                // Default avatar fallback: match exact display name inside a single-user tile
-                const text = (pill.textContent ?? "").trim();
-                if (text && displayNames.includes(text) && !containerHasOtherAvatar(tile, myId)) {
-                    matched = true;
-                }
-                break;
-            }
-            tile = tile.parentElement;
+            node = node.parentElement;
             steps++;
         }
 
-        if (matched) results.add(pill);
+        // Default-avatar fallback: exact display name inside a container with no other user's avatar
+        if (!matched) {
+            const text = (pill.textContent ?? "").trim();
+            if (text && displayNames.some(n => text === n)) {
+                const parent = pill.parentElement?.parentElement;
+                if (parent && !containerHasOtherAvatar(parent, myId)) {
+                    matched = true;
+                }
+            }
+        }
+
+        if (matched) raw.add(pill);
     }
 
-    return Array.from(results);
+    return deduplicateNested(Array.from(raw));
 }
 
 function findSelfVoiceSidebarRows(myId: string): HTMLElement[] {
@@ -302,7 +325,7 @@ function findSelfVoiceSidebarRows(myId: string): HTMLElement[] {
         }
     }
 
-    return Array.from(results);
+    return deduplicateNested(Array.from(results));
 }
 
 function applyDomMirror() {
@@ -313,6 +336,9 @@ function applyDomMirror() {
     const myId = UserStore?.getCurrentUser?.()?.id;
 
     if (!kind || !myId) {
+        if (lastMirrorLogKey) {
+            lastMirrorLogKey = "";
+        }
         restoreAllMirroredIcons();
         return;
     }
@@ -348,6 +374,12 @@ function applyDomMirror() {
             }
             activeRowContainers.add(icons);
             patchIconContainer(icons, kind, 16, "var(--channels-default, #949ba4)", "0px", false);
+        }
+
+        const logKey = `${kind}:${pills.length}:${rows.length}`;
+        if (logKey !== lastMirrorLogKey) {
+            lastMirrorLogKey = logKey;
+            logger.info(`DOM mirror (${kind}): matched ${pills.length} call tile(s), ${rows.length} sidebar row(s)`);
         }
 
         // Clean up any mirrors that no longer match active self tiles/rows

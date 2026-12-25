@@ -2,6 +2,14 @@
 
 All notable changes to **FakeDeafen** (by **aricxoo**) will be documented in this file.
 
+## [1.3.1] — 2026-12-25
+
+### Fixed
+- Fixed early loop exit in `findSelfCallTilePills` when encountering nested `tile*` wrapper divs before reaching the avatar container.
+- Added nested element deduplication so the mirror icon is always inserted into the outer pill container (never inside inner text spans).
+- Replaced native mic-slash SVG directly in-place (preserving exact native `className`, `width`, `height`, and computed `color`).
+- Added non-spammy `[FakeDeafen] DOM mirror (...)` diagnostic log for quick troubleshooting.
+
 ## [1.3.0] — 2026-12-25
 
 ### Changed & Added
