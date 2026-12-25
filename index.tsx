@@ -145,7 +145,8 @@ function createMirrorSvg(kind: "deaf" | "mute", size: number, color: string, mar
 function restoreElementVisibility(el: HTMLElement) {
     if (!el.hasAttribute(HIDDEN_ATTR)) return;
     const orig = el.getAttribute(ORIG_DISPLAY_ATTR) ?? "";
-    el.style.display = orig;
+    if (orig) el.style.setProperty("display", orig);
+    else el.style.removeProperty("display");
     el.removeAttribute(HIDDEN_ATTR);
     el.removeAttribute(ORIG_DISPLAY_ATTR);
 }
@@ -154,7 +155,7 @@ function hideElementTemporarily(el: HTMLElement) {
     if (el.hasAttribute(HIDDEN_ATTR)) return;
     el.setAttribute(ORIG_DISPLAY_ATTR, el.style.display);
     el.setAttribute(HIDDEN_ATTR, "1");
-    el.style.display = "none";
+    el.style.setProperty("display", "none", "important");
 }
 
 function restoreAllMirroredIcons() {
@@ -197,7 +198,7 @@ function isVoiceStatusSvg(svg: SVGElement, isOverlayPill: boolean): boolean {
     if (isOverlayPill) {
         if (svg.closest("button")) return false;
         const rect = svg.getBoundingClientRect();
-        if (rect.width > 24 || rect.height > 24) return false;
+        if (rect.width > 28 || rect.height > 28) return false;
         return true;
     }
     const paths = svg.querySelectorAll("path");
@@ -219,6 +220,16 @@ function isVoiceStatusSvg(svg: SVGElement, isOverlayPill: boolean): boolean {
     return false;
 }
 
+function findUsernameAnchor(container: HTMLElement): HTMLElement | null {
+    const spans = container.querySelectorAll<HTMLElement>("span, div");
+    for (const el of spans) {
+        if (el.children.length === 0 && (el.textContent ?? "").trim().length > 0) {
+            return el;
+        }
+    }
+    return null;
+}
+
 function patchIconContainer(container: HTMLElement, kind: "deaf" | "mute", fallbackSize: number, fallbackColor: string, marginRight: string, isOverlayPill: boolean) {
     // Remove stale mirror if kind changed
     const existingMirror = container.querySelector<SVGSVGElement>(`[${MIRROR_ATTR}]`);
@@ -226,17 +237,18 @@ function patchIconContainer(container: HTMLElement, kind: "deaf" | "mute", fallb
         existingMirror.remove();
     }
 
-    // Match size, color, className & exact DOM slot of any native Discord icon inside this container
+    // Match size, color, className & exact inline DOM slot of any native Discord icon inside this container
     let size = fallbackSize;
     let color = fallbackColor;
     let refClassName: string | undefined;
     let insertAnchor: HTMLElement | null = null;
+    let refMarginRight: string | null = null;
 
     const svgs = container.querySelectorAll("svg");
     for (const svg of svgs) {
         if (!isVoiceStatusSvg(svg, isOverlayPill)) continue;
         const rect = svg.getBoundingClientRect();
-        if (rect.width >= 12 && rect.width <= 22) {
+        if (rect.width >= 12 && rect.width <= 24) {
             size = Math.round(rect.width);
         }
         const cls = svg.getAttribute("class");
@@ -246,22 +258,42 @@ function patchIconContainer(container: HTMLElement, kind: "deaf" | "mute", fallb
             if (computed?.color && computed.color !== "rgba(0, 0, 0, 0)") {
                 color = computed.color;
             }
+            if (computed?.marginRight && computed.marginRight !== "0px" && !refMarginRight) {
+                refMarginRight = computed.marginRight;
+            }
         } catch { }
 
         const parent = svg.parentElement;
-        const host = (parent && parent !== container && !(parent.textContent ?? "").trim())
+        const host = (parent && parent !== container && !(parent.textContent ?? "").trim() && parent.children.length === 1)
             ? parent as HTMLElement
             : svg as unknown as HTMLElement;
         if (!insertAnchor) insertAnchor = host;
         hideElementTemporarily(host);
     }
 
-    // Insert our server-confirmed icon once at the exact native slot (or start of pill if mic was ON)
+    // Insert our server-confirmed icon once at the exact inline slot (never stacked on top!)
     if (!container.querySelector(`[${MIRROR_ATTR}="${kind}"]`)) {
-        const useMargin = insertAnchor ? "0px" : marginRight;
-        const mirror = createMirrorSvg(kind, size, color, useMargin, refClassName);
-        if (insertAnchor && insertAnchor.parentElement === container) {
-            container.insertBefore(mirror, insertAnchor);
+        const textAnchor = !insertAnchor ? findUsernameAnchor(container) : null;
+        const targetParent = insertAnchor?.parentElement ?? textAnchor?.parentElement ?? container;
+
+        let needsGapMargin = marginRight;
+        if (refMarginRight) {
+            needsGapMargin = refMarginRight;
+        } else {
+            try {
+                const parentStyle = window.getComputedStyle(targetParent);
+                const gap = parentStyle?.columnGap || parentStyle?.gap || "";
+                if (gap && gap !== "normal" && gap !== "0px") {
+                    needsGapMargin = "0px";
+                }
+            } catch { }
+        }
+
+        const mirror = createMirrorSvg(kind, size, color, needsGapMargin, refClassName);
+        if (insertAnchor && insertAnchor.parentElement) {
+            insertAnchor.parentElement.insertBefore(mirror, insertAnchor);
+        } else if (textAnchor && textAnchor.parentElement) {
+            textAnchor.parentElement.insertBefore(mirror, textAnchor);
         } else {
             container.insertBefore(mirror, container.firstChild);
         }
@@ -388,8 +420,9 @@ function applyDomMirror() {
                 if (!activeRowContainers.has(el as HTMLElement)) el.remove();
                 return;
             }
-            const parent = el.parentElement;
-            if (!parent || (!activePills.has(parent) && !activeRowContainers.has(parent))) {
+            const insideActive = Array.from(activePills).some(p => p.contains(el))
+                || Array.from(activeRowContainers).some(c => c.contains(el));
+            if (!insideActive) {
                 el.remove();
             }
         });

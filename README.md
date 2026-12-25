@@ -6,7 +6,7 @@
 
 Built for **Equicord** and **Vencord** source builds · Works on **Discord Stable, PTB, and Canary**
 
-[![Version](https://img.shields.io/badge/version-1.3.1-red?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.2-red?style=for-the-badge)](CHANGELOG.md)
 [![Client](https://img.shields.io/badge/Equicord%20%7C%20Vencord-Supported-5865F2?style=for-the-badge)](#installation)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=for-the-badge)](LICENSE)
 [![Author](https://img.shields.io/badge/author-aricxoo-black?style=for-the-badge)](#credits)

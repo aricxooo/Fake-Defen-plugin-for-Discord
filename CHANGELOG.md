@@ -2,6 +2,12 @@
 
 All notable changes to **FakeDeafen** (by **aricxoo**) will be documented in this file.
 
+## [1.3.2] — 2026-12-25
+
+### Fixed
+- Fixed double icon (native mic-slash not staying hidden) by hiding original status SVGs with `display: none !important` and restoring cleanly.
+- Fixed vertical stacking on call tile pill (`overlayTitle`) by inserting our mirrored icon directly into the exact inline flex row of the replaced native SVG / username span.
+
 ## [1.3.1] — 2026-12-25
 
 ### Fixed
