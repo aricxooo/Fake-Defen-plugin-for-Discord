@@ -27,6 +27,12 @@ export const settings = definePluginSettings({
         default: true,
         description: "Toggle FakeDeafen with Ctrl+Shift+Q.",
     },
+    mirrorOnCallTile: {
+        type: OptionType.BOOLEAN,
+        default: true,
+        description: "Mirror the server-confirmed deafen/mute icon onto your own voice call tile and VC member list row so both sides look identical.",
+        onChange: () => { },
+    },
     showServerStateOverlay: {
         type: OptionType.BOOLEAN,
         default: true,

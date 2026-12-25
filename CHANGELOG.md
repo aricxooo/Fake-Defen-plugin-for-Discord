@@ -2,6 +2,14 @@
 
 All notable changes to **FakeDeafen** (by **aricxoo**) will be documented in this file.
 
+## [1.2.0] — 2026-12-25
+
+### Added
+- **Call Tile & VC Member List Mirror** (`mirrorOnCallTile`, default `true`): Mirrors Discord's exact native `DeafIcon` / `MutedIcon` SVG onto your own call tile (`[🎧 username]`) and VC sidebar row **only once Discord's server confirms** your fake state via `VOICE_STATE_UPDATES`.
+- Replaces the misleading local mic-slash (or blank mic-on) state on your own call tile so both sides display the exact same icon, while keeping your bottom-left real Mute/Deafen buttons untouched and fully functional.
+- Instantly removes mirrored icons and restores Discord's original icon on disable, VC leave, or server mismatch.
+- Updated mini mirror pill icons to use Discord's exact native SVG paths.
+
 ## [1.1.0] — 2026-12-25
 
 ### Added

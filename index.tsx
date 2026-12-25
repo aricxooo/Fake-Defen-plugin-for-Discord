@@ -67,6 +67,18 @@ let lastVoiceFlags = 0;
 
 const VERIFY_TIMEOUT_MS = 2500;
 const STALE_PACKET_GRACE_MS = 350;
+const MIRROR_ATTR = "data-fd-mirror-icon";
+const HIDDEN_ATTR = "data-fd-hidden";
+const ORIG_DISPLAY_ATTR = "data-fd-orig-display";
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+// Exact native Discord icon paths (24x24 viewBox)
+const DISCORD_DEAF_PATH = "M22.7 2.7a1 1 0 0 0-1.4-1.4l-20 20a1 1 0 1 0 1.4 1.4l20-20ZM17.06 2.94a.48.48 0 0 0-.11-.77A11 11 0 0 0 2.18 16.94c.14.3.53.35.76.12l3.2-3.2c.25-.25.15-.68-.2-.76a5 5 0 0 0-1.02-.1H3.05a9 9 0 0 1 12.66-9.2c.2.09.44.05.59-.1l.76-.76ZM20.2 8.28a.52.52 0 0 1 .1-.58l.76-.76a.48.48 0 0 1 .77.11 11 11 0 0 1-4.5 14.57c-1.27.71-2.73.23-3.55-.74a3.1 3.1 0 0 1-.17-3.78l1.38-1.97a5 5 0 0 1 4.1-2.13h1.86a9.1 9.1 0 0 0-.75-4.72ZM10.1 17.9c.25-.25.65-.18.74.14a3.1 3.1 0 0 1-.62 2.84 2.85 2.85 0 0 1-3.55.74.16.16 0 0 1-.04-.25l3.48-3.48Z";
+const DISCORD_MUTE_PATH = "m2.7 22.7 20-20a1 1 0 0 0-1.4-1.4l-20 20a1 1 0 1 0 1.4 1.4ZM10.8 17.32c-.21.21-.1.58.2.62V20H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.06A8 8 0 0 0 20 10a1 1 0 0 0-2 0c0 1.45-.52 2.79-1.38 3.83l-.02.02A5.99 5.99 0 0 1 12.32 16a.52.52 0 0 0-.34.15l-1.18 1.18ZM15.36 4.52c.15-.15.19-.38.08-.56A4 4 0 0 0 8 6v4c0 .3.03.58.1.86.07.34.49.43.74.18l6.52-6.52ZM5.06 13.98c.16.28.53.31.75.09l.75-.75c.16-.16.19-.4.08-.61A5.97 5.97 0 0 1 6 10a1 1 0 0 0-2 0c0 1.45.39 2.81 1.06 3.98Z";
+
+let domObserver: MutationObserver | null = null;
+let mirrorRafId: number | null = null;
+let isApplyingMirror = false;
 
 let verifyStatus: VerifyStatus = "off";
 let verifyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -84,11 +96,291 @@ let serverSnapshot: ServerVoiceSnapshot = {
 const uiListeners = new Set<() => void>();
 
 function emitUiUpdate() {
+    scheduleDomMirror();
     uiListeners.forEach(fn => {
         try {
             fn();
         } catch { }
     });
+}
+
+function getDesiredMirrorKind(): "deaf" | "mute" | null {
+    if (!settings.store.currentlyEnabled) return null;
+    if (!settings.store.mirrorOnCallTile) return null;
+    if (verifyStatus !== "confirmed") return null;
+    if (!serverSnapshot.confirmedFromGateway || !serverSnapshot.channelId) return null;
+
+    if (serverSnapshot.selfDeaf || serverSnapshot.serverDeaf) return "deaf";
+    if (serverSnapshot.selfMute || serverSnapshot.serverMute) return "mute";
+    return null;
+}
+
+function createMirrorSvg(kind: "deaf" | "mute", size: number, color: string, marginRight: string): SVGSVGElement {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute(MIRROR_ATTR, kind);
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.color = color;
+    svg.style.fill = color;
+    svg.style.flexShrink = "0";
+    svg.style.display = "block";
+    if (marginRight) svg.style.marginRight = marginRight;
+
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("fill", "currentColor");
+    path.setAttribute("d", kind === "deaf" ? DISCORD_DEAF_PATH : DISCORD_MUTE_PATH);
+    svg.appendChild(path);
+    return svg;
+}
+
+function restoreElementVisibility(el: HTMLElement) {
+    if (!el.hasAttribute(HIDDEN_ATTR)) return;
+    const orig = el.getAttribute(ORIG_DISPLAY_ATTR) ?? "";
+    el.style.display = orig;
+    el.removeAttribute(HIDDEN_ATTR);
+    el.removeAttribute(ORIG_DISPLAY_ATTR);
+}
+
+function hideElementTemporarily(el: HTMLElement) {
+    if (el.hasAttribute(HIDDEN_ATTR)) return;
+    el.setAttribute(ORIG_DISPLAY_ATTR, el.style.display);
+    el.setAttribute(HIDDEN_ATTR, "1");
+    el.style.display = "none";
+}
+
+function restoreAllMirroredIcons() {
+    if (typeof document === "undefined") return;
+    const prev = isApplyingMirror;
+    isApplyingMirror = true;
+    try {
+        document.querySelectorAll(`[${MIRROR_ATTR}]`).forEach(el => el.remove());
+        document.querySelectorAll<HTMLElement>(`[${HIDDEN_ATTR}]`).forEach(restoreElementVisibility);
+    } finally {
+        isApplyingMirror = prev;
+    }
+}
+
+function elementBelongsToUser(root: Element, myId: string): boolean {
+    const imgs = root.querySelectorAll("img[src]");
+    for (const img of imgs) {
+        const src = img.getAttribute("src") ?? "";
+        if (src.includes(`/${myId}/`)) return true;
+    }
+    const styled = root.querySelectorAll<HTMLElement>("[style*='background-image']");
+    for (const el of styled) {
+        if ((el.style.backgroundImage ?? "").includes(`/${myId}/`)) return true;
+    }
+    return false;
+}
+
+function containerHasOtherAvatar(root: Element, myId: string): boolean {
+    const imgs = root.querySelectorAll("img[src]");
+    for (const img of imgs) {
+        const src = img.getAttribute("src") ?? "";
+        const m = src.match(/\/(?:avatars|users)\/(\d{15,22})\//);
+        if (m && m[1] !== myId) return true;
+    }
+    return false;
+}
+
+function isVoiceStatusSvg(svg: SVGElement, isOverlayPill: boolean): boolean {
+    if (svg.hasAttribute(MIRROR_ATTR)) return false;
+    if (isOverlayPill) {
+        if (svg.closest("button")) return false;
+        const rect = svg.getBoundingClientRect();
+        if (rect.width > 24 || rect.height > 24) return false;
+        return true;
+    }
+    const paths = svg.querySelectorAll("path");
+    for (const p of paths) {
+        const d = p.getAttribute("d") ?? "";
+        if (
+            d.includes("17.06 2.94") || // DeafIcon
+            d.includes("10.8 17.32") || // MutedIcon
+            d.includes("15.36 4.52") || // MutedIcon alt
+            d.includes("22.7 2.7") ||   // Slashed status icon
+            d.includes("2.7 22.7") ||   // Slashed status icon
+            d.includes("12 2a4 4") ||   // Mic icon
+            d.includes("12 2c.33") ||   // MuteIconOther
+            d.includes("21.76.83")      // DeafenIconOther
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function patchIconContainer(container: HTMLElement, kind: "deaf" | "mute", size: number, color: string, marginRight: string, isOverlayPill: boolean) {
+    // Remove stale mirror if kind changed
+    const existingMirror = container.querySelector<SVGSVGElement>(`[${MIRROR_ATTR}]`);
+    if (existingMirror && existingMirror.getAttribute(MIRROR_ATTR) !== kind) {
+        existingMirror.remove();
+    }
+
+    // Hide any native voice status icons (e.g., muted mic when server says deafened)
+    const svgs = container.querySelectorAll("svg");
+    for (const svg of svgs) {
+        if (!isVoiceStatusSvg(svg, isOverlayPill)) continue;
+        const parent = svg.parentElement;
+        const host = (parent && parent !== container && !(parent.textContent ?? "").trim())
+            ? parent as HTMLElement
+            : svg as unknown as HTMLElement;
+        hideElementTemporarily(host);
+    }
+
+    // Insert our server-confirmed icon once at the start of the pill/container
+    if (!container.querySelector(`[${MIRROR_ATTR}="${kind}"]`)) {
+        container.insertBefore(createMirrorSvg(kind, size, color, marginRight), container.firstChild);
+    }
+}
+
+function findSelfCallTilePills(myId: string, displayNames: string[]): HTMLElement[] {
+    const results = new Set<HTMLElement>();
+    const pills = document.querySelectorAll<HTMLElement>('[class*="overlayTitle"]');
+
+    for (const pill of pills) {
+        // Walk up to the call tile container (stop before leaving tile or hitting a multi-user grid)
+        let tile: HTMLElement | null = pill.parentElement;
+        let matched = false;
+        let steps = 0;
+
+        while (tile && steps < 7) {
+            const cls = typeof tile.className === "string" ? tile.className : "";
+            if (containerHasOtherAvatar(tile, myId)) break;
+            if (elementBelongsToUser(tile, myId)) {
+                matched = true;
+                break;
+            }
+            if (cls.includes("tile") || cls.includes("Tile")) {
+                // Default avatar fallback: match exact display name inside a single-user tile
+                const text = (pill.textContent ?? "").trim();
+                if (text && displayNames.includes(text) && !containerHasOtherAvatar(tile, myId)) {
+                    matched = true;
+                }
+                break;
+            }
+            tile = tile.parentElement;
+            steps++;
+        }
+
+        if (matched) results.add(pill);
+    }
+
+    return Array.from(results);
+}
+
+function findSelfVoiceSidebarRows(myId: string): HTMLElement[] {
+    const results = new Set<HTMLElement>();
+    const rows = document.querySelectorAll<HTMLElement>('[class*="voiceUser"]');
+
+    for (const row of rows) {
+        if (containerHasOtherAvatar(row, myId)) continue;
+        if (elementBelongsToUser(row, myId)) {
+            results.add(row);
+        }
+    }
+
+    return Array.from(results);
+}
+
+function applyDomMirror() {
+    if (typeof document === "undefined") return;
+    if (isApplyingMirror) return;
+
+    const kind = getDesiredMirrorKind();
+    const myId = UserStore?.getCurrentUser?.()?.id;
+
+    if (!kind || !myId) {
+        restoreAllMirroredIcons();
+        return;
+    }
+
+    const user = UserStore.getCurrentUser();
+    const displayNames = [user?.globalName, user?.username].filter((v): v is string => Boolean(v));
+
+    isApplyingMirror = true;
+    try {
+        const activePills = new Set<HTMLElement>();
+        const activeRowContainers = new Set<HTMLElement>();
+
+        // 1. Voice call / stream tile overlay pills (e.g. [🎧 aricxoo])
+        const pills = findSelfCallTilePills(myId, displayNames);
+        for (const pill of pills) {
+            activePills.add(pill);
+            patchIconContainer(pill, kind, 16, "#f2f3f5", "4px", true);
+        }
+
+        // 2. VC member list sidebar row (right-side status icons)
+        const rows = findSelfVoiceSidebarRows(myId);
+        for (const row of rows) {
+            let icons = row.querySelector<HTMLElement>('[class*="icons"]');
+            if (!icons) {
+                const content = row.querySelector<HTMLElement>('[class*="content"]') ?? row;
+                icons = document.createElement("div");
+                icons.setAttribute(MIRROR_ATTR, "icons-wrap");
+                icons.style.display = "inline-flex";
+                icons.style.alignItems = "center";
+                icons.style.marginLeft = "auto";
+                icons.style.paddingRight = "4px";
+                content.appendChild(icons);
+            }
+            activeRowContainers.add(icons);
+            patchIconContainer(icons, kind, 16, "var(--channels-default, #949ba4)", "0px", false);
+        }
+
+        // Clean up any mirrors that no longer match active self tiles/rows
+        document.querySelectorAll(`[${MIRROR_ATTR}]`).forEach(el => {
+            if (el.getAttribute(MIRROR_ATTR) === "icons-wrap") {
+                if (!activeRowContainers.has(el as HTMLElement)) el.remove();
+                return;
+            }
+            const parent = el.parentElement;
+            if (!parent || (!activePills.has(parent) && !activeRowContainers.has(parent))) {
+                el.remove();
+            }
+        });
+        document.querySelectorAll<HTMLElement>(`[${HIDDEN_ATTR}]`).forEach(el => {
+            const insideActive = Array.from(activePills).some(p => p.contains(el))
+                || Array.from(activeRowContainers).some(c => c.contains(el));
+            if (!insideActive) restoreElementVisibility(el);
+        });
+    } finally {
+        isApplyingMirror = false;
+    }
+}
+
+function scheduleDomMirror() {
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    if (mirrorRafId !== null) return;
+    mirrorRafId = window.requestAnimationFrame(() => {
+        mirrorRafId = null;
+        applyDomMirror();
+    });
+}
+
+function ensureDomObserver() {
+    if (typeof document === "undefined" || domObserver) return;
+    domObserver = new MutationObserver(() => {
+        if (isApplyingMirror) return;
+        if (!getDesiredMirrorKind()) return;
+        scheduleDomMirror();
+    });
+    domObserver.observe(document.body, { childList: true, subtree: true });
+}
+
+function teardownDomObserver() {
+    if (mirrorRafId !== null && typeof window !== "undefined") {
+        window.cancelAnimationFrame(mirrorRafId);
+        mirrorRafId = null;
+    }
+    if (domObserver) {
+        domObserver.disconnect();
+        domObserver = null;
+    }
+    restoreAllMirroredIcons();
 }
 
 function clearVerifyTimer() {
@@ -370,6 +662,9 @@ settings.def.fakeMute.onChange = () => {
 settings.def.fakeDeafen.onChange = () => {
     if (settings.store.currentlyEnabled) refreshVoiceState(true);
 };
+settings.def.mirrorOnCallTile.onChange = () => {
+    scheduleDomMirror();
+};
 
 function setEnabled(next: boolean) {
     settings.store.currentlyEnabled = next;
@@ -570,11 +865,14 @@ function MiniMicIcon({ muted }: { muted: boolean; }) {
     const color = muted ? "var(--status-danger, #f23f42)" : "#23a55a";
     return (
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-            <rect x="9" y="3" width="6" height="11" rx="3" fill={color} />
-            <path d="M6 11a6 6 0 0 0 12 0" stroke={color} strokeWidth="2" strokeLinecap="round" />
-            <line x1="12" y1="17" x2="12" y2="21" stroke={color} strokeWidth="2" strokeLinecap="round" />
-            {muted && (
-                <line x1="3" y1="21" x2="21" y2="3" stroke={color} strokeWidth="2.6" strokeLinecap="round" />
+            {muted ? (
+                <path fill={color} d={DISCORD_MUTE_PATH} />
+            ) : (
+                <>
+                    <rect x="9" y="3" width="6" height="11" rx="3" fill={color} />
+                    <path d="M6 11a6 6 0 0 0 12 0" stroke={color} strokeWidth="2" strokeLinecap="round" />
+                    <line x1="12" y1="17" x2="12" y2="21" stroke={color} strokeWidth="2" strokeLinecap="round" />
+                </>
             )}
         </svg>
     );
@@ -584,12 +882,13 @@ function MiniDeafIcon({ deafened }: { deafened: boolean; }) {
     const color = deafened ? "var(--status-danger, #f23f42)" : "#23a55a";
     return (
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-            <path
-                d="M4 13a8 8 0 0 1 16 0v3.5a2 2 0 0 1-2 2h-1.5a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 16.5 11.5H18A6 6 0 0 0 6 11.5h1.5A1.5 1.5 0 0 1 9 13v4A1.5 1.5 0 0 1 7.5 18.5H6a2 2 0 0 1-2-2V13Z"
-                fill={color}
-            />
-            {deafened && (
-                <line x1="3" y1="21" x2="21" y2="3" stroke={color} strokeWidth="2.6" strokeLinecap="round" />
+            {deafened ? (
+                <path fill={color} d={DISCORD_DEAF_PATH} />
+            ) : (
+                <path
+                    d="M4 13a8 8 0 0 1 16 0v3.5a2 2 0 0 1-2 2h-1.5a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 16.5 11.5H18A6 6 0 0 0 6 11.5h1.5A1.5 1.5 0 0 1 9 13v4A1.5 1.5 0 0 1 7.5 18.5H6a2 2 0 0 1-2-2V13Z"
+                    fill={color}
+                />
             )}
         </svg>
     );
@@ -740,6 +1039,7 @@ export default definePlugin({
         verifyStatus = "off";
         wrapSocket();
         syncSnapshotFromStore();
+        ensureDomObserver();
         window.addEventListener("keydown", handleKeyDown);
     },
     stop() {
@@ -749,6 +1049,7 @@ export default definePlugin({
             refreshVoiceState(false);
         }
         verifyStatus = "off";
+        teardownDomObserver();
         unwrapSocket();
         cachedSocketGetter = null;
         window.removeEventListener("keydown", handleKeyDown);

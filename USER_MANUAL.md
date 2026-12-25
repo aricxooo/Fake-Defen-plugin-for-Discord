@@ -1,7 +1,7 @@
 # FakeDeafen — Complete User Manual
 
 > **Author & Maintainer:** **aricxoo**  
-> **Version:** `1.1.0`  
+> **Version:** `1.2.0`  
 > **Supported Clients:** Equicord & Vencord (source builds) on Discord Stable, PTB, and Canary  
 > **License:** GPL-3.0-or-later
 
@@ -201,6 +201,7 @@ Run `pnpm inject` (or `pnpm.cmd inject`) and select each Discord installation wh
 | **fakeMute** | `true` | Shows you as **muted** to others when FakeDeafen is enabled |
 | **fakeDeafen** | `true` | Shows you as **deafened** to others when FakeDeafen is enabled |
 | **enableKeybind** | `true` | Lets you toggle FakeDeafen using **`Ctrl + Shift + Q`** |
+| **mirrorOnCallTile** | `true` | Shows Discord's exact server-confirmed deafen/mute icon on **your own call tile** (`[🎧 username]`) and **VC sidebar row** |
 | **showServerStateOverlay** | `true` | Shows a compact live `[Mic / Deafen]` mirror pill next to the button reflecting **actual server-confirmed state** |
 | **alertOnMismatch** | `true` | Fires a critical warning toast if Discord's server fails to confirm within 2.5s or resets your fake state |
 
@@ -226,6 +227,15 @@ Changing these toggles while FakeDeafen is already ON immediately updates your l
    - **Orange glow + red `!` badge:** **MISMATCH / NOT CONFIRMED** (others may see you LIVE!).
 2. **Keyboard Shortcut:** Press **`Ctrl + Shift + Q`** anywhere inside Discord (requires `enableKeybind` enabled).
 3. **Right-Click / Mirror Pill Click:** Re-verifies and pops a toast showing the **exact** state Discord's server currently broadcasts for you.
+
+### Call Tile & VC Sidebar Mirror (`mirrorOnCallTile`)
+
+Normally Discord draws your **own** call tile (`[🔇 username]`) and VC sidebar row using your *local* mic/headphone state, even when everyone else sees you as deafened.
+
+Once Discord's server confirms your fake state via `VOICE_STATE_UPDATES`, FakeDeafen mirrors Discord's exact native **Headphones-Slash** (or **Mic-Slash** if only `fakeMute` is active) icon onto **both** your call tile and your VC sidebar row — so **your screen matches the opposite side 100%!**
+
+- Your **bottom-left native Mute/Deafen buttons** remain untouched, so real local mute still works whenever you need it.
+- If the server ever fails to confirm or resets your state, the mirrored icon is **removed immediately** so you never see a false deafen icon!
 
 ### Live Server-Mirror Pill (`showServerStateOverlay`)
 
