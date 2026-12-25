@@ -87,7 +87,7 @@ cd Equicord
 pnpm.cmd install --frozen-lockfile
 
 # 3. Clone FakeDeafen directly into src\userplugins\fakeDeafen
-git clone https://github.com/<USERNAME>/<REPO>.git src\userplugins\fakeDeafen
+git clone https://github.com/aricxooo/Fake-Defen-plugin-for-Discord.git src\userplugins\fakeDeafen
 
 # 4. Build Equicord with FakeDeafen included
 pnpm.cmd build
@@ -110,7 +110,7 @@ cd Vencord
 pnpm.cmd install --frozen-lockfile
 
 # 3. Clone FakeDeafen directly into src\userplugins\fakeDeafen
-git clone https://github.com/<USERNAME>/<REPO>.git src\userplugins\fakeDeafen
+git clone https://github.com/aricxooo/Fake-Defen-plugin-for-Discord.git src\userplugins\fakeDeafen
 
 # 4. Build Vencord with FakeDeafen included
 pnpm.cmd build
@@ -125,7 +125,7 @@ pnpm.cmd inject
 git clone https://github.com/Equicord/Equicord   # or https://github.com/Vendicated/Vencord
 cd Equicord                                       # or cd Vencord
 pnpm install --frozen-lockfile
-git clone https://github.com/<USERNAME>/<REPO>.git src/userplugins/fakeDeafen
+git clone https://github.com/aricxooo/Fake-Defen-plugin-for-Discord.git src/userplugins/fakeDeafen
 pnpm build
 pnpm inject
 ```
