@@ -204,17 +204,25 @@ settings.def.fakeDeafen.onChange = () => {
     if (settings.store.currentlyEnabled) refreshVoiceState(true);
 };
 
+function notify(text: string, variant: "default" | "success" | "critical" = "default") {
+    try {
+        showToast({ text, variant });
+    } catch {
+        logger.info(text);
+    }
+}
+
 function setEnabled(next: boolean) {
     settings.store.currentlyEnabled = next;
     const result = refreshVoiceState(next);
     if (result === "no_socket") {
-        showToast("FakeDeafen: Gateway socket not found (check DevTools console)", "failure");
+        notify("FakeDeafen: Gateway socket not found (check DevTools console)", "critical");
     } else if (result === "error") {
-        showToast("FakeDeafen: Failed to send voice state (check DevTools console)", "failure");
+        notify("FakeDeafen: Failed to send voice state (check DevTools console)", "critical");
     } else if (result === "no_vc") {
-        showToast(next ? "Fake deafen on (join a VC to apply)" : "Fake deafen off", "message");
+        notify(next ? "Fake deafen on (join a VC to apply)" : "Fake deafen off", "default");
     } else {
-        showToast(next ? "Fake deafen on" : "Fake deafen off", next ? "success" : "message");
+        notify(next ? "Fake deafen on" : "Fake deafen off", next ? "success" : "default");
     }
 }
 

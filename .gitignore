@@ -6,3 +6,7 @@ desktop.ini
 .vscode/
 .idea/
 node_modules/
+
+# Local release archives (upload via GitHub Releases, not git)
+release/
+*.zip
